@@ -23,11 +23,12 @@
   .ciano { border-color:var(--ciano); color:var(--ciano); }
   .amarelo { border-color:var(--amarelo); color:var(--amarelo); }
   .rosa { border-color:var(--neon); color:var(--neon); }
-  #area { position:relative; margin-top:12px; border:2px solid var(--ciano); min-height:300px;
+  #area { position:relative; margin-top:12px; padding:6px; border:2px solid var(--ciano); min-height:300px;
     background:#120a24; display:flex; align-items:center; justify-content:center; overflow:hidden;
     box-shadow:0 0 12px rgba(33,243,255,.35); touch-action:manipulation; }
   #vazio { padding:40px 20px; text-align:center; line-height:2; color:#8a80b8; }
-  #foto { display:block; width:100%; height:auto; user-select:none; -webkit-user-drag:none; }
+  #quadro { position:relative; display:inline-block; line-height:0; }
+  #foto { display:block; width:auto; height:auto; max-width:100%; max-height:var(--alt,70vh); user-select:none; -webkit-user-drag:none; }
   #camada { position:absolute; inset:0; }
   .marca { position:absolute; border-radius:50%; transform:translate(-50%,-50%); pointer-events:none;
     opacity:.75; mix-blend-mode:normal; border:2px solid rgba(0,0,0,.5); }
@@ -41,6 +42,7 @@
   .cor { flex:0 0 28px; height:28px; padding:0; border:2px solid #000; }
   .cont { margin-left:auto; color:var(--verde); font-size:9px; white-space:nowrap; }
   input[type=file] { display:none; }
+  @media (max-width:599px) { #quadro { display:block; width:100%; } #foto { width:100%; } }
 </style>
 </head>
 <body>
@@ -53,7 +55,7 @@
   <input type="file" id="arquivo" accept="image/*">
   <div id="area">
     <div id="vazio">Toque em CARTELA<br>e escolha a foto.<br><br>Depois é só tocar<br>nos números.</div>
-    <div id="quadro" style="position:relative;width:100%">
+    <div id="quadro">
       <img id="foto" alt="" hidden>
       <div id="camada"></div>
     </div>
@@ -79,7 +81,15 @@ let est = JSON.parse(localStorage.getItem('marcador') || '{"img":null,"marcas":[
 
 function salvar() { try { localStorage.setItem('marcador', JSON.stringify(est)); } catch (e) { } }
 
+function ajustar() {   // cartela inteira na tela, sem precisar de zoom
+  const area = $('area'), barra = document.querySelector('.barra');
+  const livre = window.innerHeight - area.getBoundingClientRect().top - window.scrollY - barra.offsetHeight - 24;
+  document.documentElement.style.setProperty('--alt', window.innerWidth < 600 ? 'none' : Math.max(220, livre) + 'px');  // celular fica igual
+  document.querySelector('.app').style.paddingBottom = (barra.offsetHeight + 12) + 'px';
+}
+
 function desenhar() {
+  ajustar();
   foto.hidden = !est.img; vazio.hidden = !!est.img;
   if (est.img && foto.src !== est.img) foto.src = est.img;
   camada.innerHTML = '';
