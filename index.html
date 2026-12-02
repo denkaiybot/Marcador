@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Marcador · All In Clube</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0b0618; --neon:#ff2bd6; --ciano:#21f3ff; --verde:#39ff88; --amarelo:#ffe14d; --txt:#e9e4ff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--txt);
+    font-family:'Press Start 2P', monospace; font-size:10px; }
+  body { background-image:linear-gradient(rgba(33,243,255,.06) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(33,243,255,.06) 1px,transparent 1px); background-size:22px 22px; }
+  .app { max-width:520px; margin:0 auto; padding:12px 12px 120px; }
+  h1 { font-size:12px; text-align:center; margin:6px 0 12px; color:var(--neon);
+    text-shadow:0 0 6px var(--neon); letter-spacing:1px; }
+  .topo { display:flex; gap:8px; }
+  button, label.btn { font-family:inherit; font-size:9px; border:2px solid; background:#140b2a;
+    padding:10px 8px; cursor:pointer; color:var(--txt); flex:1; text-align:center; box-shadow:3px 3px 0 #000; }
+  button:active, label.btn:active { transform:translate(2px,2px); box-shadow:1px 1px 0 #000; }
+  .ciano { border-color:var(--ciano); color:var(--ciano); }
+  .amarelo { border-color:var(--amarelo); color:var(--amarelo); }
+  .rosa { border-color:var(--neon); color:var(--neon); }
+  #area { position:relative; margin-top:12px; border:2px solid var(--ciano); min-height:300px;
+    background:#120a24; display:flex; align-items:center; justify-content:center; overflow:hidden;
+    box-shadow:0 0 12px rgba(33,243,255,.35); touch-action:manipulation; }
+  #vazio { padding:40px 20px; text-align:center; line-height:2; color:#8a80b8; }
+  #foto { display:block; width:100%; height:auto; user-select:none; -webkit-user-drag:none; }
+  #camada { position:absolute; inset:0; }
+  .marca { position:absolute; border-radius:50%; transform:translate(-50%,-50%); pointer-events:none;
+    opacity:.75; mix-blend-mode:normal; border:2px solid rgba(0,0,0,.5); }
+  .barra { position:fixed; left:0; right:0; bottom:0; background:rgba(11,6,24,.96);
+    border-top:2px solid var(--neon); padding:10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .barra .linha { max-width:520px; margin:0 auto; display:flex; gap:8px; align-items:center; }
+  .barra .linha + .linha { margin-top:8px; }
+  .tam { flex:0 0 40px; height:36px; display:flex; align-items:center; justify-content:center; padding:0; }
+  .tam span { display:block; border-radius:50%; background:var(--neon); }
+  .tam.on, .cor.on { outline:2px solid #fff; outline-offset:2px; }
+  .cor { flex:0 0 28px; height:28px; padding:0; border:2px solid #000; }
+  .cont { margin-left:auto; color:var(--verde); font-size:9px; white-space:nowrap; }
+  input[type=file] { display:none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>♠ MARCADOR DE BINGO ♠</h1>
+  <div class="topo">
+    <label class="btn ciano" for="arquivo">📷 CARTELA</label>
+    <button class="amarelo" id="limpar">🧹 LIMPAR</button>
+  </div>
+  <input type="file" id="arquivo" accept="image/*">
+  <div id="area">
+    <div id="vazio">Toque em CARTELA<br>e escolha a foto.<br><br>Depois é só tocar<br>nos números.</div>
+    <div id="quadro" style="position:relative;width:100%">
+      <img id="foto" alt="" hidden>
+      <div id="camada"></div>
+    </div>
+  </div>
+</div>
+
+<div class="barra">
+  <div class="linha" id="tamanhos"></div>
+  <div class="linha">
+    <div id="cores" style="display:flex;gap:8px"></div>
+    <span class="cont" id="cont">0 marcados</span>
+  </div>
+  <div class="linha"><button class="rosa" id="desfazer">↩ DESFAZER</button></div>
+</div>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); }
+const $ = id => document.getElementById(id);
+const foto = $('foto'), camada = $('camada'), vazio = $('vazio');
+const TAM = [4, 7, 10];               // % da largura da cartela
+const CORES = ['#ff2bd6', '#21f3ff', '#39ff88', '#ffe14d', '#ff4d4d'];
+let est = JSON.parse(localStorage.getItem('marcador') || '{"img":null,"marcas":[],"tam":1,"cor":0}');
+
+function salvar() { try { localStorage.setItem('marcador', JSON.stringify(est)); } catch (e) { } }
+
+function desenhar() {
+  foto.hidden = !est.img; vazio.hidden = !!est.img;
+  if (est.img && foto.src !== est.img) foto.src = est.img;
+  camada.innerHTML = '';
+  for (const m of est.marcas) {
+    const d = document.createElement('div'); d.className = 'marca';
+    d.style.left = m.x + '%'; d.style.top = m.y + '%';
+    d.style.background = m.c; camada.appendChild(d);
+  }
+  camada.querySelectorAll('.marca').forEach((d, i) => {
+    const px = est.marcas[i].t * foto.clientWidth / 100; d.style.width = d.style.height = px + 'px';
+  });
+  $('cont').textContent = est.marcas.length + (est.marcas.length === 1 ? ' marcado' : ' marcados');
+  document.querySelectorAll('.tam').forEach((b, i) => b.classList.toggle('on', i === est.tam));
+  document.querySelectorAll('.cor').forEach((b, i) => b.classList.toggle('on', i === est.cor));
+  document.querySelectorAll('.tam span').forEach(s => s.style.background = CORES[est.cor]);
+}
+
+TAM.forEach((t, i) => {
+  const b = document.createElement('button'); b.className = 'tam ciano';
+  b.innerHTML = '<span style="width:' + (8 + i * 7) + 'px;height:' + (8 + i * 7) + 'px"></span>';
+  b.onclick = () => { est.tam = i; salvar(); desenhar(); }; $('tamanhos').appendChild(b);
+});
+CORES.forEach((c, i) => {
+  const b = document.createElement('button'); b.className = 'cor'; b.style.background = c;
+  b.onclick = () => { est.cor = i; salvar(); desenhar(); }; $('cores').appendChild(b);
+});
+
+$('arquivo').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image(), r = new FileReader();
+  r.onload = () => { img.src = r.result; };
+  img.onload = () => {                     // reduz pra caber no armazenamento do celular
+    const max = 1400, k = Math.min(1, max / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas'); cv.width = img.width * k; cv.height = img.height * k;
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    est.img = cv.toDataURL('image/jpeg', 0.85); est.marcas = []; salvar(); desenhar();
+  };
+  r.readAsDataURL(f); e.target.value = '';
+};
+
+foto.addEventListener('click', e => {
+  const r = foto.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;
+  // tocar em cima de uma marca tira ela
+  const raio = TAM[est.tam] / 2;
+  const i = est.marcas.findIndex(m => Math.hypot(m.x - x, (m.y - y) * r.height / r.width) < Math.max(raio, m.t / 2));
+  if (i >= 0) est.marcas.splice(i, 1);
+  else est.marcas.push({ x, y, t: TAM[est.tam], c: CORES[est.cor] });
+  if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+  salvar(); desenhar();
+});
+camada.style.pointerEvents = 'none';
+
+$('desfazer').onclick = () => { est.marcas.pop(); salvar(); desenhar(); };
+$('limpar').onclick = () => {
+  if (!est.marcas.length) return;
+  if (confirm('Limpar todas as marcações?')) { est.marcas = []; salvar(); desenhar(); }
+};
+foto.onload = desenhar; window.addEventListener('resize', desenhar);
+desenhar();
+</script>
+</body>
+</html>
