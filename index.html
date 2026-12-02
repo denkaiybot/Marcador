@@ -144,9 +144,15 @@ foto.addEventListener('click', e => {
 camada.style.pointerEvents = 'none';
 
 $('desfazer').onclick = () => { est.marcas.pop(); salvar(); desenhar(); };
+function perguntar(txt, fazer) {   // confirm() não funciona dentro do Telegram
+  if (tg && tg.showConfirm && tg.isVersionAtLeast && tg.isVersionAtLeast('6.2')) tg.showConfirm(txt, ok => { if (ok) fazer(); });
+  else if (confirm(txt)) fazer();
+}
 $('limpar').onclick = () => {
-  if (!est.marcas.length) return;
-  if (confirm('Limpar todas as marcações?')) { est.marcas = []; salvar(); desenhar(); }
+  if (!est.img && !est.marcas.length) return;
+  perguntar('Tirar a cartela e todas as marcações?', () => {
+    est.img = null; est.marcas = []; foto.removeAttribute('src'); salvar(); desenhar();
+  });
 };
 foto.onload = desenhar; window.addEventListener('resize', desenhar);
 desenhar();
